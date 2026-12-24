@@ -4,3 +4,5 @@ __pycache__/
 *.pyc
 .DS_Store
 site/
+# Yahoo leagues can hold private names; they are not published yet
+data/leagues/yahoo-*/

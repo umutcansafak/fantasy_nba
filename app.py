@@ -223,7 +223,7 @@ st.html(ui.scoreboard_html(
     {"name": me_name, "sub": f"{my_games} games left", "img": star(me_id)},
     {"name": opp_name, "sub": f"{opp_games} games left", "img": star(opp_id)},
     f"{score[0]} – {score[1]}" if score else "vs", f"Week {mp}, {ahead}" + (f", {score[2]} tied" if score and score[2] else ""),
-    p_win))
+    p_win, now=score))
 st.title(headline(p_win, started=score is not None))
 st.markdown(situation(opp_name, p_win, score, days_left))
 

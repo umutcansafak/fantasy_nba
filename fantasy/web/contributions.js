@@ -1,5 +1,5 @@
 // How each player helps or hurts every category. Shared by Matchup and Impact.
-import { core, saved, load, player, health, signed, table, pills, onPills, PLAIN, list, state } from './site.js'
+import { core, saved, load, player, tag, signed, table, pills, onPills, PLAIN, list, state } from './site.js'
 
 export const weights = { ...core.weights, ...JSON.parse(saved.get('weights') ?? '{}') }
 export const saveWeights = () => saved.set('weights', JSON.stringify(weights))
@@ -7,7 +7,7 @@ export const even = Object.fromEntries(core.cats.map(c => [c, 1]))
 export const total = (z, w) => z.every(v => v == null) ? null : core.cats.reduce((s, c, i) => s + (z[i] ?? 0) * w[c], 0)
 export const heads = (w, first = 'Total') => [['total', first], ...core.cats.map(c => [c, w[c] === 0 ? c + ' (off)' : w[c] === 1 ? c : `${c} ×${w[c]}`])]
 export const tone = (v, line) => v == null || Math.abs(v) < line ? '' : v > 0 ? 'hi' : 'lo'
-export const who = id => { const p = player(id); return { id, nba: p.nba, name: p.name, sub: `${health(p.health)}${p.nba}` } }
+export const who = id => { const p = player(id); return { id, nba: p.nba, name: p.name, sub: tag(p) } }
 
 export async function contributions(el, team, keep) {
   const D = await load('impact'), w = +team === state.me || team === 'fa' ? weights : even

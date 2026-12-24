@@ -14,22 +14,25 @@ import requests
 
 from . import injuries, past_week, periods, store, ui
 from .absence import Absences
-from .config import CATEGORIES, DEFAULT_CATEGORY_WEIGHTS, PRO_TEAMS, RAW_STATS, TEAM_NAMES
+from .config import BENCH_SLOTS, CATEGORIES, DEFAULT_CATEGORY_WEIGHTS, PRO_TEAMS, RAW_STATS, SLOT_NAMES, TEAM_NAMES
 from .fit import FitModel
 from .forecast import SPREAD, record, results, season_forecast
-from .home_view import advice, board_rows, headline, needed, plain, situation
+from .home_view import advice, board_rows, headline, plain, situation
 from .live import STATUS_BINS, STATUS_LABELS, live_matchup
 from .nba_players import stats_table, team_stars, week_players
 from .outlook import PLAYOFF_WEIGHT, SPREAD as WEEK_SPREAD, SeasonOutlook
 from .players import DISPLAY_ORDER, free_agent_contributions, ordered_categories, roster_contributions, team_overview
 from .playoffs import playoff_weeks, span, team_games
-from .projection import Simulator, compare, next_matchup_period, opponent_of
+from .projection import Simulator, actual_totals, compare, next_matchup_period, opponent_of
+from .past_week import daily_rosters
+from .recommend import WeekPlan
 from .season import category_record, rank_teams, season_table, week_results, week_table, weekly_scores
 from .title_odds import title_odds
 from .trades import DTD_AVAILABILITY, OUT_AVAILABILITY, STATS, candidates, perceived_values
 
 MIN_GAMES = 5       # games before a player gets a per-game rank
 FREE_AGENTS = "fa"
+WEEKLY_ADDS = 6  # add/drops a team may make per matchup
 
 
 def num(v, digits=2):
@@ -48,6 +51,9 @@ def chance(p) -> str:
 
 def show(cat, v) -> str:
     return "–" if v is None or pd.isna(v) else f"{v:.1%}" if cat.endswith("%") else f"{v:,.0f}"
+
+
+BOX = ["MIN", "PTS", "REB", "AST", "STL", "BLK", "3PM", "FGM", "FGA", "FTM", "FTA", "TO"]  # a box score, as the pages read it
 
 
 class Site:
@@ -72,6 +78,22 @@ class Site:
         self.has_list = listed is not None
         x = injuries.add_health(self.info.reset_index(), listed).set_index("player_id")
         self.health = x[["health", "injury", "news"]]
+        logs = snap.get("nba_game_logs", snap["game_logs"])
+        self.logs = logs[logs["season"] == self.meta["season"]]
+        # who met whom, and the score: only known for leagues with the NBA's own schedule and box scores
+        self.sides, self.points = {}, {}
+        if {"nba_games", "nba_game_logs"} <= set(snap):
+            self.sides = {g: (h, a) for g, h, a in snap["nba_games"][["game_id", "home", "away"]].itertuples(index=False)}
+            self.points = self.logs.groupby(["game_id", "team"])["PTS"].sum().to_dict()
+
+    def box_line(self, r: dict) -> list:
+        """One player's game: opponent, at home, own score, their score, then the raw numbers in BOX's order."""
+        home, away = self.sides.get(r.get("game_id"), (None, None))
+        about = ["", 0, None, None]
+        if home is not None and r.get("team") in (home, away):
+            own, other = r["team"], away if r["team"] == home else home
+            about = [PRO_TEAMS[other], int(own == home), *(num(self.points.get((r["game_id"], t)), 0) for t in (own, other))]
+        return [*about, *(int(r[c]) for c in BOX)]
 
     def write(self, name: str, data):
         path = self.out / f"{name}.json"
@@ -129,6 +151,12 @@ class Site:
                         "photo": ui.photo(player, 130) if player is not None else None, "color": ui.team_color(nba)})
         return out
 
+    def nine(self, rows, forecast=False) -> dict:
+        """Category -> mine, theirs, who leads, my chance to win it in percent (None once the week is over), the likely final numbers."""
+        by = {"REB" if (c := r["label"].removesuffix(" (fewer wins)")) == "Rebounds" else c: r for r in rows}
+        return {c: [r["left"], r["right"], r["lead"], round(100 * r["share"]) if forecast else None,
+                    r.get("left_note", ""), r.get("right_note", "")] for c in self.cats if (r := by.get(c))}
+
     def finished_week(self, team, opp, week) -> dict | None:
         found = past_week.result(self.snap, team, opp, week)
         if found is None:
@@ -142,7 +170,7 @@ class Site:
                 "title": "You won this week" if won > lost else "You lost this week" if won < lost else "This week ended in a tie",
                 "text": f"{self.teams[team]} {won}, {self.teams[opp]} {lost} in categories" + (f", with {tied} tied" if tied else "")
                         + f". {first:%B} {first.day} to {last:%B} {last.day}.",
-                "cats": ui.versus_html(rows), "side": []}
+                "cats": self.nine(rows), "side": []}
 
     def coming_week(self, team, opp, week, projected) -> dict:
         me, them = projected[0][team], projected[1][opp]
@@ -159,14 +187,13 @@ class Site:
             p_win, score, days_left, games = overall["p_win_matchup"], None, 0, (overall["me_starts"], overall["opp_starts"])
         ahead = f"{days_left} day{'s' * (days_left != 1)} left" if score else "not started"
         today = f" Today: {live['starts_today'][0]} for you, {live['starts_today'][1]} for them." if live is not None else ""
-        n = needed(board)
         return {"final": False, "opp": opp, "board": ui.scoreboard_html(
                     {"name": self.teams[team], "sub": f"{games[0]} games left", "img": self.star(team)},
                     {"name": self.teams[opp], "sub": f"{games[1]} games left", "img": self.star(opp)},
                     f"{score[0]} – {score[1]}" if score else "vs",
-                    f"Week {week}, {ahead}" + (f", {score[2]} tied" if score and score[2] else ""), p_win),
+                    f"Week {week}, {ahead}" + (f", {score[2]} tied" if score and score[2] else ""), p_win, now=score),
                 "title": headline(p_win, started=score is not None), "text": situation(self.teams[opp], p_win, score, days_left),
-                "cats": ui.versus_html(board_rows(board, show_now=score is not None), cut_after=n, cut_text=f"Win {n} to take the week"),
+                "cats": self.nine(board_rows(board, show_now=score is not None), forecast=True),
                 "side": [*advice(board), ("Games left to play", f"{games[0]} for you, {games[1]} for them.{today}")]}
 
     def matchups(self):
@@ -187,9 +214,7 @@ class Site:
     # ------------------------------------------------------------ players
 
     def players(self):
-        season = self.meta["season"]
-        logs = self.snap.get("nba_game_logs", self.snap["game_logs"])
-        logs = logs[logs["season"] == season]
+        season, logs = self.meta["season"], self.logs
 
         def view(df, totals, min_games=1):
             t = stats_table(df, self.cats, totals=totals, min_games=min_games)
@@ -202,11 +227,63 @@ class Site:
                                "open": [w for w in weeks if max(self.weeks[w]) > last], "min_games": MIN_GAMES,
                                "news": {int(p): n for p, n in self.health["news"].items() if n}})
         when = self.snap["pro_schedule"].groupby("scoring_period")["date"].first()
-        games = {}
+
+        def game(r):
+            day = when[r["scoring_period"]]
+            return [f"{day:%B}", f"{day:%a} {day.day}", *self.box_line(r)]
         for p, g in logs[logs["MIN"] > 0].sort_values("scoring_period", ascending=False).groupby("player_id"):
-            games[int(p)] = [[f"{when[r['scoring_period']]:%a, %b %d}", int(r["MIN"]), *[self.category(r, c, 0) for c in self.cats]]
-                             for r in g.head(10).to_dict("records")]
-        self.write("player-games", games)
+            self.write(f"player/{int(p)}", [game(r) for r in g.to_dict("records")])
+
+    # ------------------------------------------------------------ fantasy teams
+
+    def squads(self):
+        """What a team's window and the Matchup page show: today's lineups with the numbers of the last days and two seasons,
+        and one file per week with who was on each team on each day and what he did."""
+        today, dates = self.meta.get("current_scoring_period") or 0, self.sim.dates
+        roster = self.snap["rosters"]
+        end = max(int(self.logs["scoring_period"].max()) if len(self.logs) else 0, today - 1)  # the last day with results
+
+        def totals(p, kind):
+            r = self.info.loc[p]
+            gp = r.get(f"{kind}_gp")
+            return [int(gp), *(int(round(gp * r[f"{kind}_{c}"])) for c in BOX)] if gp and gp > 0 else None
+        spans = {}
+        for n in (7, 15, 30):
+            g = self.logs[self.logs["scoring_period"].between(end - n + 1, end) & (self.logs["MIN"] > 0)].groupby("player_id")
+            spans[n] = {p: [int(k), *map(int, row)] for p, k, row in zip(g.size().index, g.size(), g[BOX].sum().to_numpy())}
+        ids = [int(p) for p in roster["player_id"] if p in self.info.index]
+        lineup = {t: [[int(p), int(s)] for p, s in zip(r["player_id"], r["lineup_slot"])] for t, r in roster.groupby("team_id")}
+        self.write("squads", {"today": today, "slots": SLOT_NAMES, "bench": sorted(BENCH_SLOTS), "teams": lineup, "numbers": {
+            p: {**{n: spans[n].get(p) for n in spans}, "season": totals(p, "season"), "prev": totals(p, "prev")} for p in ids}})
+
+        games = self.snap.get("nba_games")
+        if games is not None:
+            start = games["start"].dt.tz_localize("America/New_York", ambiguous=True, nonexistent="shift_forward")
+            meets = [(int(d), PRO_TEAMS[a], PRO_TEAMS[b], home, int(at.timestamp())) for d, h, v, at in zip(games["period"], games["home"], games["away"], start)
+                     for a, b, home in ((h, v, 1), (v, h, 0))]
+        else:
+            s = self.snap["pro_schedule"]
+            meets = [(int(d), a, b, None, None) for d, a, b in zip(s["scoring_period"], s["pro_team"], s["opponent"])]
+        by_day = dict(tuple(self.logs[self.logs["MIN"] > 0].groupby("scoring_period")))
+        for week, days in self.weeks.items():
+            past = tuple(d for d in days if d < today)
+            daily = past_week.daily_lineups(past, self.meta["season"], self.snap["day"]) if past else {}
+            who = {d: {} for d in past}
+            for d, players in daily.items():
+                for p, (team, slot) in players.items():
+                    who[d].setdefault(int(team), []).append([int(p), int(slot)])
+            did = {}
+            for d in days:
+                owned = daily.get(d) or self.owner
+                for r in by_day[d].to_dict("records") if d in by_day else ():
+                    if r["player_id"] in owned:
+                        did.setdefault(int(r["player_id"]), {})[d] = self.box_line(r)
+            plan = {}
+            for d, team, other, home, at in meets:
+                if d in days:
+                    plan.setdefault(team, {})[d] = [other, home, at]
+            self.write(f"squads/{week}", {"days": [[d, f"{dates[d]:%a}", dates[d].day, f"{dates[d]:%b}"] for d in sorted(days)],
+                                          "rosters": who, "games": did, "plan": plan})
 
     @staticmethod
     def category(row, cat, digits=1):
@@ -232,6 +309,10 @@ class Site:
         today = int(upcoming.min()) if len(upcoming) else int(games["period"].max())
         weeks = {w: ds for w, ds in self.weeks.items() if games["period"].isin(ds).any()}
         self.quarters = periods.quarter_scores(done["start"])
+        self.met = {}  # pair of teams -> their games, last season's and this one's, oldest first
+        for x in sorted(periods.season_scores(self.meta["season"] - 1)) + list(
+                done.sort_values("start")[["start", "away", "home", "away_real", "home_real"]].itertuples(index=False, name=None)):
+            self.met.setdefault(frozenset(map(int, x[1:3])), []).append(x)
         cards = []
         real_box = snap["nba_game_logs"]
         real_box = {g: d for g, d in real_box[real_box["season"] == self.meta["season"]].groupby("game_id")}
@@ -330,6 +411,8 @@ class Site:
         lines = players[players["MIN"] * players["chance"] >= 3].sort_values("MIN", ascending=False)
         out = {"board": ui.scoreboard_html(side(away), side(home), f"{score[0]} – {score[1]}", "forecast score", 1 - g["home_win"], colors),
                "text": text, "lead": f"The {TEAM_NAMES[lead]} should be better in {wins[lead]} of 9.", "cats": ui.versus_html(rows, colors),
+               "met": [[f"{d:%B} {d.day}, {d.year}", PRO_TEAMS[int(x)], int(sx), PRO_TEAMS[int(y)], int(sy)]
+                       for d, x, y, sx, sy in [m for m in self.met.get(frozenset((home, away)), []) if m[0] < g["start"]][:-5:-1]],
                "why": why, "injured": self.injured(g, players, real, status),
                "bets": {"parts": {k: [num(x) for x in v] for k, v in periods.expected(g["margin"], g["total"]).items()},
                         **{k: {i: num(p, 3) for i, p in v.items()} if isinstance(v, dict) else [num(p, 3) for p in v]
@@ -504,11 +587,17 @@ class Site:
         self.status = store.injury_history(store.DATA_DIR, self.meta["season"])
         self.quick = Simulator(self.snap, n_sims=1000)
         self.outlook = SeasonOutlook(self.quick)
+        self.sim.lean = self.outlook.lean()  # past weeks count in the Matchup forecasts too
         # the slow part runs next to the rest, one task per team on every processor
         with ProcessPoolExecutor(max_workers=os.cpu_count(), initializer=start_worker, initargs=(self.snap,)) as pool:
             ideas = {t: [pool.submit(trade_ideas, t, hurt) for hurt in (False, True)] for t in self.teams} if self.outlook.weeks else {}
-            for step in (self.core, self.matchups, self.players, self.betting, self.season, self.impact, self.playoffs):
+            hurt = {int(p) for p in self.health.index[self.health["health"].isin(["Out", "Out for season", "Suspended"])]}
+            moves = {(t, w): pool.submit(add_drops, t, w, hurt, self.sim.n_sims) for w in (self.now, self.now + 1) if w in self.weeks and self.sim.periods_for(w)
+                     for t in self.teams if opponent_of(self.snap, t, w) in self.teams}
+            for step in (self.core, self.matchups, self.squads, self.players, self.betting, self.season, self.impact, self.playoffs):
                 step()
+            for (t, w), f in moves.items():
+                self.write(f"moves/{t}-{w}", f.result())
             self.trades({t: [f.result() for f in both] for t, both in ideas.items()})
 
 
@@ -525,6 +614,41 @@ def _model():
         _WORK["sim"] = Simulator(_WORK["snap"], n_sims=1000)
         _WORK["model"] = SeasonOutlook(_WORK["sim"])
     return _WORK["sim"], _WORK["model"]
+
+
+def add_drops(team: int, week: int, hurt: set[int], n_sims: int) -> dict:
+    """A day-by-day plan for the add/drops I have left this week against this opponent. All chances in percent."""
+    snap = _WORK["snap"]
+    if "weekly" not in _WORK:
+        lean = _model()[1].lean()
+        _WORK["weekly"], _WORK["search"] = Simulator(snap, n_sims=n_sims), Simulator(snap, n_sims=1500, seed=8)
+        _WORK["weekly"].lean = _WORK["search"].lean = lean
+    opp, meta = opponent_of(snap, team, week), snap["meta"]
+    live = week == meta.get("current_matchup_period")
+    so_far = tuple(actual_totals(snap, t, week) if live else {} for t in (team, opp))
+    days = _WORK["weekly"].periods_for(week)
+    used = 0
+    if live:
+        past = [int(d) for d in meta["matchup_periods"][week] if d <= days[0]]
+        who = daily_rosters(tuple(past), meta["season"], snap["day"])
+        used = sum(t == team and who[a].get(p) != team for a, b in zip(past, past[1:]) for p, t in who[b].items())
+    left = max(WEEKLY_ADDS - used, 0)
+    moves, waivers = WeekPlan(_WORK["search"], team, opp, days, so_far).search(hurt, left)
+    # found with one set of simulated games, judged with another: the gain isn't the luck of the search
+    real = WeekPlan(_WORK["weekly"], team, opp, days, so_far)
+    steps = [real.outcome(moves[:k]) for k in range(len(moves) + 1)]
+    pct = [[round(100 * x) for x in each] for _, each in steps]
+    rows = []
+    for k, (day, add, drop) in enumerate(moves):
+        until = min((d for d, _, x in moves if x == add), default=days[-1] + 1)
+        date = real.sim.dates[day]
+        rows.append([f"{date:%a} {date.day}", add, drop, sum(d < until for d in real.games(add, day)), int(add in waivers),
+                     {c: b - a for c, a, b in zip(real.names, pct[k], pct[k + 1]) if abs(b - a) >= 2}])
+    score = live_matchup(real.sim, snap, team) if live and any(sum(t.values()) for t in so_far) else None
+    behind = None if score is None else score["cats"].loc[score["cats"]["leader"] == "opp", "category"].tolist()
+    return {"behind": behind, "now": round(100 * steps[0][0]), "then": round(100 * steps[-1][0]), "limit": WEEKLY_ADDS, "left": left,
+            "cats": {c: [a, b] for c, a, b in zip(real.names, pct[0], pct[-1])}, "moves": rows,
+            "theirs": {r["category"]: [r["W"], r["L"], r["T"]] for r in category_record(week_results(snap, opp), real.names).to_dict("records")}}
 
 
 def trade_ideas(team: int, include_injured: bool) -> list:

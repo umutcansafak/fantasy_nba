@@ -7,6 +7,7 @@ with forecasts made before each game.
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
+import pandas as pd
 import requests
 
 SCOREBOARD = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard"
@@ -63,19 +64,33 @@ def quarters_ranked(total: float) -> dict[str, list[float]]:
     return out
 
 
-def quarter_scores(starts) -> dict[int, list[list[int]]]:
-    """Real [away, home] points by quarter of the finished games in these months; a month that can't be read is left out."""
+def _finished(months, read) -> list:
+    """`read(event, {"home" / "away": competitor})` of every finished game in these months; a month that can't be read is left out."""
     def month(m):
         try:
             r = requests.get(SCOREBOARD, params={"dates": m, "limit": 1000}, headers={"User-Agent": "fantasy-nba-sim/0.1"}, timeout=40)
             r.raise_for_status()
-            out = {}
-            for e in r.json().get("events", []):
-                side = {c["homeAway"]: [int(q["value"]) for q in c.get("linescores", [])] for c in e["competitions"][0]["competitors"]}
-                if e["status"]["type"]["completed"] and min(map(len, side.values())) >= 4:
-                    out[int(e["id"])] = [side["away"], side["home"]]
-            return out
+            return [read(e, {c["homeAway"]: c for c in e["competitions"][0]["competitors"]})
+                    for e in r.json().get("events", []) if e["status"]["type"]["completed"]]
         except (requests.RequestException, ValueError, KeyError):
-            return {}
+            return []
     with ThreadPoolExecutor(3) as pool:
-        return {k: v for d in pool.map(month, sorted({f"{x:%Y%m}" for x in starts})) for k, v in d.items()}
+        return [x for found in pool.map(month, months) for x in found if x]
+
+
+def quarter_scores(starts) -> dict[int, list[list[int]]]:
+    """Real [away, home] points by quarter of the finished games in these months."""
+    def read(e, side):
+        q = [[int(x["value"]) for x in side[s].get("linescores", [])] for s in ("away", "home")]
+        return (int(e["id"]), q) if min(map(len, q)) >= 4 else None
+    return dict(_finished(sorted({f"{x:%Y%m}" for x in starts}), read))
+
+
+def season_scores(season: int) -> list[tuple]:
+    """(start, away, home, away points, home points) of a season's games, playoffs included. 2026 is 2025-26."""
+    def read(e, side):
+        if e["season"]["type"] not in (2, 3, 5):  # regular season, playoffs, play-in
+            return None
+        return (pd.Timestamp(e["date"]).tz_convert("America/New_York").tz_localize(None),
+                *(int(side[s]["team"]["id"]) for s in ("away", "home")), *(int(side[s]["score"]) for s in ("away", "home")))
+    return _finished([f"{season - 1}{m}" for m in (10, 11, 12)] + [f"{season}{m:02}" for m in range(1, 7)], read)

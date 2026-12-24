@@ -2,22 +2,20 @@
 import streamlit as st
 
 CSS = """
-.strip{display:flex;gap:.5rem;overflow-x:auto;padding:.5rem .25rem .75rem;scrollbar-width:thin;font-family:var(--st-font);
+.strip{display:flex;gap:.25rem;overflow-x:auto;padding:.25rem .125rem .5rem;scrollbar-width:thin;font-family:var(--st-font);
   font-variant-numeric:tabular-nums}
-.wk{flex:none;font-family:inherit;width:5.5rem;border:2px solid transparent;border-radius:.875rem;padding:.375rem .25rem .5rem;cursor:pointer;color:#fff;
-  background:var(--c);display:grid;justify-items:center;gap:.125rem;text-align:center;transition:transform .12s}
+.wk{flex:none;font-family:inherit;width:3.5rem;border:2px solid transparent;border-radius:.625rem;padding:.1875rem .125rem .25rem;cursor:pointer;color:#fff;
+  background:var(--c);display:grid;justify-items:center;gap:.0625rem;text-align:center;transition:transform .12s}
 .wk:hover{transform:translateY(-.1875rem)}
 .wk:focus-visible{outline:3px solid #ff8a3d;outline-offset:2px}
 .won{--c:#1d4ed8}.lost{--c:#b83c0a}.tied{--c:#475569}
 .now{--c:#ff8a3d;color:#1a0f05}
 .next{--c:var(--st-secondary-background-color);color:var(--st-text-color);border:2px dashed var(--st-border-color)}
 .wk[aria-pressed=true]{border:2px solid var(--st-text-color);box-shadow:0 0 0 2px var(--st-background-color) inset}
-.no{font:900 1.75rem/1 var(--st-heading-font)}
-.pic{width:2.5rem;height:2.5rem;border-radius:50%;overflow:hidden;background:var(--t);display:block}
+.no{font:900 1rem/1 var(--st-heading-font)}
+.pic{width:1.5rem;height:1.5rem;border-radius:50%;overflow:hidden;background:var(--t);display:block}
 .pic img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
-.wk b{font-size:.875rem;line-height:1.2}
-.wk small{font-size:.6875rem;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media (max-width:640px){.wk{width:4.75rem}}
+.wk b{font-size:.6875rem;line-height:1.2;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){.wk{transition:none}.wk:hover{transform:none}}
 """
 
@@ -31,7 +29,7 @@ export default function ({ data, parentElement, setTriggerValue }) {
     b.ariaLabel = b.title = `Week ${w.week}, ${w.result}, ${w.opponent}`
     const pic = el('span', 'pic'); pic.style.setProperty('--t', w.color)
     if (w.photo) { const i = el('img'); i.src = w.photo; i.alt = ''; i.onerror = () => i.remove(); pic.append(i) }
-    b.append(el('span', 'no', w.week), pic, el('b', '', w.result), el('small', '', w.opponent))
+    b.append(el('span', 'no', w.week), pic, el('b', '', w.result))
     b.onclick = () => setTriggerValue('week', w.week)
     return b
   }))

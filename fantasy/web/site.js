@@ -12,7 +12,8 @@ const saved = { get: k => { try { return localStorage.getItem(k) } catch { retur
 export { saved }
 
 export const teams = new Map(core.teams.map(([id, name, star, nba]) => [id, { id, name, star, nba }]))
-export const state = { me: teams.has(+saved.get('team')) ? +saved.get('team') : core.me }
+const TEAM = document.body.dataset.league ? `team-${document.body.dataset.league}` : 'team' // each league remembers its own
+export const state = { me: teams.has(+saved.get(TEAM)) ? +saved.get(TEAM) : core.me }
 export const teamName = t => teams.get(+t)?.name ?? 'Free agent'
 export const PLAIN = { PTS: 'Points', REB: 'Rebounds', AST: 'Assists', STL: 'Steals', BLK: 'Blocks', '3PM': 'Threes made', 'FG%': 'Field goal %', 'FT%': 'Free throw %', TO: 'Turnovers' }
 export const player = id => { const p = core.players[id] ?? ['Unknown player', 'FA', 0, 'Healthy', '']; return { id, name: p[0], nba: p[1], owner: p[2], health: p[3], injury: p[4] } }
@@ -22,7 +23,13 @@ export const photo = (id, w = 130) => `${IMG}/headshots/nba/players/full/${id}.p
 export const logo = (t, s = 96) => `${IMG}/teamlogos/nba/500/${{ UTA: 'utah', NOP: 'no' }[t] ?? t.toLowerCase()}.png&w=${s}&h=${s}`
 export const color = t => core.nba[t]?.[1] ?? '#33415f'
 export const face = (id, nba) => `<span class="face" style="--c:${color(nba)}">${id ? `<img src="${photo(id)}" alt="" loading="lazy">` : ''}</span>`
-export const health = h => h === 'Healthy' || !core.health[h] ? '' : `<span class="hp" style="background:${core.health[h][0]};color:${core.health[h][1]}">${h}</span> `
+const SHORT = { Probable: 'PROB', Questionable: 'QUES', Doubtful: 'DOUBT', 'Day to day': 'DTD', Suspended: 'SUSP', Out: 'OUT', 'Out for season': 'OUT, season' } // as short as in ESPN's app
+export const short = h => SHORT[h] ?? h
+/** The same in a menu, where only text fits. */
+export const inMenu = p => p.name + (p.health === 'Healthy' ? '' : ` (${short(p.health)})`)
+export const health = h => h === 'Healthy' || !core.health[h] ? '' : `<span class="hp" style="background:${core.health[h][0]};color:${core.health[h][1]}" title="${h}">${short(h)}</span> `
+/** The line under a player's name on every page: health, NBA team, fantasy team. */
+export const tag = (p, nba = p.nba) => `${health(p.health)}${nba}, <span class="own">${esc(teamName(p.owner))}</span>`
 export const signed = (v, d = 1, unit = '') => v == null ? '–' : (n => (n < 0 ? '' : '+') + n.toFixed(d) + unit)(+v.toFixed(d) + 0 || 0)
 export const pct = v => Math.round(100 * v) + '%'
 export const list = w => w.length < 2 ? w.join('') : w.slice(0, -1).join(', ') + ' and ' + w.at(-1)
@@ -43,8 +50,20 @@ export function onPills(el, pick) {
   }
 }
 
+/** One box with a tab for each part. panes: {key: [name, html, shorter name for a phone]}. All parts stay in the page; one shows. */
+export const tabbed = (panes, open, label) => `<div class="tabbed"><div class="tabs" role="group" aria-label="${esc(label)}">${Object.entries(panes).map(([k, [name, , short]]) =>
+  `<button type="button" data-v="${k}" aria-pressed="${k === open}">${short ? `<span class="long">${esc(name)}</span><span class="short">${esc(short)}</span>` : esc(name)}</button>`).join('')}</div>
+  ${Object.entries(panes).map(([k, [, html]]) => `<div data-pane="${k}"${k === open ? '' : ' hidden'}>${html}</div>`).join('')}</div>`
+/** Makes the tabs work; returns a function that opens a tab. */
+export function onTabs(pick, el = main) {
+  const box = $('.tabbed', el), bar = $('.tabs', box)
+  const open = v => { for (const p of box.querySelectorAll(':scope > [data-pane]')) p.hidden = p.dataset.pane !== v; for (const b of bar.children) b.ariaPressed = String(b.dataset.v === v); pick(v) }
+  onPills(bar, open)
+  return open
+}
+
 /** Table with photos, sorted by the pills, the order button or a tap on a heading.
- * cols: [key, heading, small line]; rows: {id, nba, logo, name, sub (html), me, c: {key: [number to sort by, text, small line, "hi" / "lo"]}}.
+ * cols: [key, heading, small line]; rows: {id (a player) or star (a team's best player, for the photo) with team, nba, logo, name, sub (html), me, c: {key: [number to sort by, text, small line, "hi" / "lo"]}}.
  * `keep` holds the sorting, so it survives a change of team. */
 export function table(el, { cols, rows, first = 'Player', words = ['Highest first', 'Lowest first'], label, keep, low = false, menu = true, limit }) {
   keep.by = cols.some(c => c[0] === keep.by) ? keep.by : cols[0][0]
@@ -64,8 +83,8 @@ export function table(el, { cols, rows, first = 'Player', words = ['Highest firs
       `<div class="lt" tabindex="0" role="region" aria-label="${esc(label)}"><table><thead><tr><th scope="col" class="who">${esc(first)}</th>${cols.map(([k, h, s]) =>
         `<th scope="col" class="${k === by ? 'on' : ''}"${k === by ? ` aria-sort="${high ? 'descending' : 'ascending'}"` : ''}><button type="button" data-k="${esc(k)}">${esc(h)}${k === by ? (high ? ' ▼' : ' ▲') : ''}${s ? `<small>${esc(s)}</small>` : ''}</button></th>`).join('')
       }</tr></thead><tbody>${cut.map(r => `<tr class="${r.me ? 'me' : r.cls ?? ''}"><th scope="row" class="who"><div><b>${r.place}</b>${r.logo
-        ? `<span class="face" style="--c:#fff"><img src="${logo(r.logo)}" alt="" loading="lazy" style="object-fit:contain;padding:.125rem"></span>` : face(r.id, r.nba)
-      }<div><strong>${r.link ? `<a href="${r.link}">${esc(r.name)}</a>` : r.player ? `<button type="button" class="name" data-player="${r.id}">${esc(r.name)}</button>` : esc(r.name)}</strong><small>${r.sub ?? ''}</small></div>${r.act ?? ''}</div></th>${cols.map(([k]) => {
+        ? `<span class="face" style="--c:#fff"><img src="${logo(r.logo)}" alt="" loading="lazy" style="object-fit:contain;padding:.125rem"></span>` : face(r.id ?? r.star, r.nba)
+      }<div><strong>${r.id ? `<button type="button" class="name" data-player="${r.id}">${esc(r.name)}</button>` : r.team ? `<button type="button" class="name" data-team="${r.team}">${esc(r.name)}</button>` : esc(r.name)}</strong><small>${r.sub ?? ''}</small></div>${r.act ?? ''}</div></th>${cols.map(([k]) => {
         const [, text, small, tone] = r.c[k]
         return `<td class="${tone ?? ''}${k === by ? ' on' : ''}"><span>${esc(text)}${small ? `<small>${esc(small)}</small>` : ''}</span></td>`
       }).join('')}</tr>`).join('')}</tbody></table></div>` + (cut.length < shown.length ? `<button type="button" class="btn" data-all>Show all ${shown.length}</button>` : '')
@@ -105,11 +124,17 @@ export async function page(draw) {
 }
 const mine = $('#my-team')
 mine.innerHTML = [...teams.values()].map(t => `<option value="${t.id}"${t.id === state.me ? ' selected' : ''}>${esc(t.name)}</option>`).join('')
-mine.onchange = () => { state.me = +mine.value; saved.set('team', state.me); redraw() }
+mine.onchange = () => { state.me = +mine.value; saved.set(TEAM, state.me); redraw() }
 $('#updated').textContent = core.updated
 const theme = $('#theme'), MODES = ['auto', 'light', 'dark'], WORDS = { auto: '◐ Auto', light: '☀ Light', dark: '☾ Dark' }
 const paint = m => { if (m === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = m; theme.textContent = WORDS[m]; theme.ariaLabel = `Colours: ${m}. Tap to change` }
 let mode = MODES.includes(saved.get('theme')) ? saved.get('theme') : 'auto'
 paint(mode)
 theme.onclick = () => { mode = MODES[(MODES.indexOf(mode) + 1) % 3]; saved.set('theme', mode); paint(mode) }
+// a tap on a player or a fantasy team anywhere opens its window over the page
+document.addEventListener('click', async e => {
+  const any = '[data-player],[data-team]', at = e.target.closest(any) ?? (e.target.closest('button,a,select,input') ? null : e.target.closest('.lt .who')?.querySelector(any)), v = document.body.dataset.built
+  if (at?.dataset.player) (await import(`./player_card.js?v=${v}`)).openPlayer(+at.dataset.player)
+  else if (at) (await import(`./squad.js?v=${v}`)).openTeam(+at.dataset.team)
+})
 addEventListener('error', e => { if (e.target.tagName === 'IMG') e.target.style.visibility = 'hidden' }, true) // no photo: leave the colour

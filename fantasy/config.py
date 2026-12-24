@@ -6,8 +6,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA_DIR = ROOT / "data"
 load_dotenv(ROOT / ".env")
+DATA_DIR = Path(os.getenv("DATA_DIR") or ROOT / "data")  # another league keeps its own folder: data/leagues/<key>
 
 # ESPN stat ids used by the simulator.
 STAT_IDS = {

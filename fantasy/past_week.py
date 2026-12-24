@@ -35,8 +35,8 @@ def result(snap: dict, me: int, opp: int, week: int) -> tuple[tuple[int, int, in
 
 
 @st.cache_data(show_spinner=False, max_entries=30)
-def daily_rosters(days: tuple[int, ...], season: int, until: str) -> dict[int, dict[int, int]]:
-    """Scoring period -> player -> fantasy team, from the snapshot of that day (or the closest one stored)."""
+def daily_lineups(days: tuple[int, ...], season: int, until: str) -> dict[int, dict[int, tuple[int, int]]]:
+    """Scoring period -> player -> (fantasy team, lineup slot), from the snapshot of that day (or the closest one stored)."""
     stored = {}
     for day in store.list_snapshots(DATA_ROOT):
         meta = json.loads((store.snapshot_dir(day, DATA_ROOT) / "meta.json").read_text())
@@ -46,10 +46,15 @@ def daily_rosters(days: tuple[int, ...], season: int, until: str) -> dict[int, d
     for d in days:
         day = stored[min(stored, key=lambda p: (abs(p - d), p))] if stored else None
         if day and day not in seen:
-            r = pd.read_parquet(store.snapshot_dir(day, DATA_ROOT) / "rosters.parquet", columns=["player_id", "team_id"])
-            seen[day] = dict(zip(r["player_id"], r["team_id"]))
+            r = pd.read_parquet(store.snapshot_dir(day, DATA_ROOT) / "rosters.parquet", columns=["player_id", "team_id", "lineup_slot"])
+            seen[day] = dict(zip(r["player_id"], zip(r["team_id"], r["lineup_slot"])))
         out[d] = seen.get(day, {})
     return out
+
+
+def daily_rosters(days: tuple[int, ...], season: int, until: str) -> dict[int, dict[int, int]]:
+    """Scoring period -> player -> fantasy team."""
+    return {d: {p: team for p, (team, _) in players.items()} for d, players in daily_lineups(days, season, until).items()}
 
 
 def player_weeks(snap: dict, days: list[int]) -> pd.DataFrame:

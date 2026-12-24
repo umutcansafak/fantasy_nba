@@ -11,7 +11,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from .config import CATEGORIES, STAT_IDS
+from .config import CATEGORIES, RAW_STATS, STAT_IDS
 from .lineup import fill_lineup
 from .trades import DTD_AVAILABILITY, OUT_AVAILABILITY, STATS, Trade, TradeModel, _phi, fairness, perceived_values
 
@@ -164,6 +164,10 @@ class SeasonOutlook(TradeModel):
             return np.zeros(len(STATS))
         model = self.base[team][0].sum(0) / max(sum(len(d) for d in self.days.values()), 1)
         return PAST_WEIGHT * n / (n + PAST_WEEKS) * (rate - model)
+
+    def lean(self) -> dict[int, np.ndarray]:
+        """The same pull toward each team's played weeks, per day and in the order of RAW_STATS, for Simulator.lean."""
+        return {t: np.array([dict(zip(STATS, s)).get(c, 0.0) for c in RAW_STATS]) for t, s in self._past_shift.items()}
 
     def _dist(self, team, moments):
         """Category means and spreads per week. The past is a property of the manager, so a trade keeps it."""

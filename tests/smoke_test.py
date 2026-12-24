@@ -55,6 +55,8 @@ def test_home_view():
     assert "left_note" in rows[0] and "left_note" not in board_rows(cats, show_now=False)[0]
     evil = {"name": "<b>Them</b>", "sub": "", "img": None}  # team names are user-written
     assert "<b>Them" not in scoreboard_html(evil, evil, "3-6", "", 0.4)
+    level = scoreboard_html(evil, evil, "4-4", "", 0.21, now=(4, 4, 1))  # the ball follows the score, the text keeps the odds
+    assert "--ball:50.0%" in level and "21% chance to win" in level
     for a in TEAM_COLORS:  # white text stays readable on every team's half, and the halves differ
         for b in TEAM_COLORS:
             if a != b:
