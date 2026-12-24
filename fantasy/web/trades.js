@@ -46,8 +46,8 @@ function teamsView(x, e) {
     const list = past ? live.rows.map(([t, avg, place, ...v]) => [t, avg, place, v, '']) : [...teams.keys()].map(t => [t, then[t].avg, then[t].place, core.cats.map(c => [amount(c, then[t].cats[c][0]), then[t].cats[c][1]]),
       now[t].place === then[t].place ? '' : `was ${nth(now[t].place)}`])
     is = list.find(l => l[0] === me)[2]; was = past ? is : now[me].place
-    rows = list.map(([t, avg, place, v, sub]) => row(t, sub, { total: [-avg, avg.toFixed(1), nth(place), third(place)], ...Object.fromEntries(core.cats.map((c, i) => [c, [-v[i][1], v[i][0], nth(v[i][1]), third(v[i][1])]])) }))
-    about = past ? 'What every team did so far. Total is the average place over the nine categories.' : `Forecast for week ${w}${withIt}. Total is the average place over the nine categories.`
+    rows = list.map(([t, avg, place, v, sub]) => row(t, sub, { total: [past ? avg : -avg, past ? String(avg) : avg.toFixed(1), nth(place), third(place)], ...Object.fromEntries(core.cats.map((c, i) => [c, [-v[i][1], v[i][0], nth(v[i][1]), third(v[i][1])]])) }))
+    about = past ? 'What every team did so far. Total is how many of the other teams these numbers would beat, by winning more categories than they lose.' : `Forecast for week ${w}${withIt}. Total is the average place over the nine categories.`
   }
   $('#squad-note').innerHTML = `<b>You: ${move(was, is)}.</b> ${about} Blue is the top third of the league, orange the bottom third.`
   table($('#squad'), { keep: league.keep, menu: false, first: 'Team', label: 'Teams at a glance', cols: heads(even), rows })
