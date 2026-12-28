@@ -7,7 +7,7 @@ import html
 from datetime import datetime
 from pathlib import Path
 
-from . import daily, lab_page, league_page, pages_site, store
+from . import daily, lab_page, league_page, leagues, pages_site, store
 from .config import ROOT
 from .projection import Simulator, next_matchup_period
 
@@ -94,8 +94,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out", type=Path, default=ROOT / "site")
     ap.add_argument("--sims", type=int, default=5000)
+    ap.add_argument("--only", action="store_true", help="leave out the leagues in leagues.json")
     args = ap.parse_args()
     print(build(args.out, args.sims))
+    if not args.only:
+        leagues.build(args.out, args.sims)
 
 
 if __name__ == "__main__":

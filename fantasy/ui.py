@@ -57,27 +57,26 @@ STYLE = """<style>
 /* scoreboard: two halves in the two sides' colours, the court below */
 .sb{container-type:inline-size;color:#fff;border-radius:1rem;overflow:hidden;position:relative;isolation:isolate;
   background:var(--a);font-variant-numeric:tabular-nums}
-.sb .row{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:.5rem;padding:1.25rem 1.5rem 0}
-.sb .who{display:flex;align-items:end;gap:1rem;min-width:0}
+.sb .row{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:.5rem;padding:.625rem 1rem 0}
+.sb .who{display:flex;align-items:end;gap:.625rem;min-width:0}
 .sb .who.r{flex-direction:row-reverse;text-align:right}
-.sb .face{height:11rem;width:15rem;object-fit:contain;object-position:bottom;flex:none;margin-bottom:-1px;
+.sb .face{height:5rem;width:6.875rem;object-fit:contain;object-position:bottom;flex:none;margin-bottom:-1px;
   filter:drop-shadow(0 .25rem .5rem rgb(0 0 0/.35))}
-.sb .name{font:800 1.75rem/1.05 "Sofia Sans Extra Condensed",sans-serif;padding-bottom:1rem;overflow-wrap:anywhere}
-.sb .name small{display:block;font:600 .875rem/1.3 "Sofia Sans",sans-serif;margin-top:.25rem}
-.sb .score{font:900 6rem/.85 "Sofia Sans Extra Condensed",sans-serif;padding-bottom:1rem;white-space:nowrap;text-align:center}
-.sb .score small{display:block;font:700 .9375rem/1.3 "Sofia Sans",sans-serif;margin-top:.75rem}
+.sb .name{font:800 1.25rem/1.05 "Sofia Sans Extra Condensed",sans-serif;padding-bottom:.625rem;overflow-wrap:anywhere}
+.sb .name small{display:block;font:600 .75rem/1.3 "Sofia Sans",sans-serif;margin-top:.125rem}
+.sb .score{font:900 2.75rem/.9 "Sofia Sans Extra Condensed",sans-serif;padding-bottom:.625rem;white-space:nowrap;text-align:center}
+.sb .score small{display:block;font:600 .75rem/1.3 "Sofia Sans",sans-serif;margin-top:.25rem}
 /* the right side's colour starts at the ball; the slanted edge turns around the court's middle, where the ball is */
 .floor{position:relative}
 .floor::before{content:"";position:absolute;z-index:-1;top:-60rem;bottom:-60rem;left:var(--ball);width:200%;background:var(--b);transform:skewX(-12deg)}
 .sb .court{display:block;width:100%;height:auto}
-.sb .odds{display:flex;justify-content:space-between;gap:1rem;padding:.5rem 1.5rem 1rem;font-weight:700;background:rgb(0 0 0/.28)}
-@container (max-width:860px){.sb .face{width:9rem;height:6.75rem}.sb .score{font-size:4.5rem}}
+.sb .odds{display:flex;justify-content:space-between;gap:1rem;padding:.3125rem 1rem .375rem;font-size:.8125rem;font-weight:700;background:rgb(0 0 0/.28)}
 @container (max-width:620px){
-  .sb .row{padding:1rem .875rem 0;gap:.25rem}
+  .sb .row{padding:.625rem .75rem 0;gap:.25rem}
   .sb .who,.sb .who.r{flex-direction:column-reverse;align-items:flex-start;gap:.25rem}.sb .who.r{align-items:flex-end}
-  .sb .face{width:6.5rem;height:4.875rem}.sb .name{font-size:1.25rem;padding:0}.sb .score{font-size:3.5rem;padding-bottom:.25rem}
-  .sb .score small{font-size:.8125rem;white-space:normal;max-width:7rem;margin-inline:auto}
-  .sb .odds{padding:.5rem .875rem .75rem;font-size:.875rem}
+  .sb .face{width:4.5rem;height:3.25rem}.sb .name{font-size:1.0625rem;padding:0}.sb .score{font-size:2.5rem;padding-bottom:.25rem}
+  .sb .score small{font-size:.6875rem;white-space:normal;max-width:7rem;margin-inline:auto}
+  .sb .odds{padding:.3125rem .75rem .375rem;font-size:.75rem}
 }
 /* game card: the scoreboard, small, and the whole card opens the game */
 .gc{color:#fff;border-radius:.875rem;overflow:hidden;position:relative;isolation:isolate;background:var(--a);
@@ -98,18 +97,18 @@ STYLE = """<style>
 @media (prefers-reduced-motion:reduce){[class*="st-key-game-"]{transition:none}[class*="st-key-game-"]:hover{transform:none}}
 /* category rows: one side, the category, the other side */
 .vs{font-variant-numeric:tabular-nums}
-.vs .cat{display:grid;grid-template-columns:minmax(4.5rem,1fr) minmax(9rem,2fr) minmax(4.5rem,1fr);align-items:center;gap:1rem;
-  padding:.625rem 0;border-bottom:1px solid color-mix(in srgb,currentColor 14%,transparent)}
-.vs .v{font:800 2rem/1 "Sofia Sans Extra Condensed",sans-serif;opacity:.7}
-.vs .v small{display:block;font:400 .8125rem/1.3 "Sofia Sans",sans-serif;margin-top:.25rem}
+.vs .cat{display:grid;grid-template-columns:minmax(4.5rem,1fr) minmax(9rem,2fr) minmax(4.5rem,1fr);align-items:center;gap:.75rem;
+  padding:.3125rem 0;border-bottom:1px solid color-mix(in srgb,currentColor 14%,transparent)}
+.vs .v{font:800 1.25rem/1 "Sofia Sans Extra Condensed",sans-serif;opacity:.7}
+.vs .v small{display:block;font:400 .6875rem/1.3 "Sofia Sans",sans-serif;margin-top:.0625rem}
 .vs .v.up{opacity:1}
 .vs .v.r{text-align:right}
-.vs .label{text-align:center;font-weight:700}
-.vs .label small{display:block;font-weight:400;font-size:.875rem;opacity:.85}
-.vs .bar{display:flex;gap:3px;height:.5rem;margin:.375rem 0 .25rem}
+.vs .label{text-align:center;font-size:.8125rem;line-height:1.3;font-weight:700}
+.vs .label small{display:block;font-weight:400;font-size:.6875rem;opacity:.85}
+.vs .bar{display:flex;gap:2px;height:.3125rem;margin:.1875rem 0 .125rem}
 .vs .bar i{display:block;border-radius:.25rem;min-width:.25rem}
-.vs .cut{display:flex;align-items:center;gap:.75rem;padding:.5rem 0;font-weight:700}
-.vs .cut::before,.vs .cut::after{content:"";flex:1;height:3px;background:#ff8a3d;border-radius:2px}
+.vs .cut{display:flex;align-items:center;gap:.75rem;padding:.25rem 0;font-size:.75rem;font-weight:700}
+.vs .cut::before,.vs .cut::after{content:"";flex:1;height:2px;background:#ff8a3d;border-radius:2px}
 /* player rows and cards */
 .pl{display:grid;grid-template-columns:3.5rem 1fr auto;align-items:center;gap:.75rem;padding:.5rem 0;
   border-bottom:1px solid color-mix(in srgb,currentColor 14%,transparent);font-variant-numeric:tabular-nums}
@@ -121,16 +120,16 @@ STYLE = """<style>
 .pl .end{text-align:right}.pl .end b{font:800 1.75rem/1 "Sofia Sans Extra Condensed",sans-serif;display:block}
 .top3{display:grid;grid-template-columns:repeat(3,1fr);gap:.875rem;container-type:inline-size}
 .pc{color:#fff;background:var(--c);border-radius:1rem;overflow:hidden;position:relative;min-width:0;font-variant-numeric:tabular-nums}
-.pc .no{position:absolute;top:.25rem;left:.875rem;font:900 5.5rem/1 "Sofia Sans Extra Condensed",sans-serif;opacity:.9}
-.pc img{display:block;width:100%;height:11rem;object-fit:contain;object-position:right bottom;position:relative}
-.pc .txt{padding:.625rem 1rem .875rem;background:rgb(0 0 0/.32);position:relative}
-.pc .txt strong{display:block;font:800 1.5rem/1.05 "Sofia Sans Extra Condensed",sans-serif}
-@container (max-width:560px){.pc img{height:5.5rem}.pc .no{font-size:3rem;left:.5rem}.pc .txt{padding:.5rem;font-size:.8125rem}.pc .txt strong{font-size:1.125rem}}
+.pc .no{position:absolute;top:.25rem;left:.625rem;font:900 2.5rem/1 "Sofia Sans Extra Condensed",sans-serif;opacity:.9}
+.pc img{display:block;width:100%;height:5.5rem;object-fit:contain;object-position:right bottom;position:relative}
+.pc .txt{padding:.375rem .75rem .5rem;font-size:.8125rem;line-height:1.35;background:rgb(0 0 0/.32);position:relative}
+.pc .txt strong{display:block;font:800 1.125rem/1.05 "Sofia Sans Extra Condensed",sans-serif}
+@container (max-width:560px){.pc img{height:4rem}.pc .no{font-size:1.75rem;left:.375rem}.pc .txt{padding:.375rem;font-size:.6875rem}.pc .txt strong{font-size:1rem}}
 .rnd{display:flex;gap:.5rem;flex-wrap:wrap}
-.rnd>div{flex:1 1 6.5rem;display:grid;gap:.0625rem;color:#fff;background:#1d4ed8;border-radius:.75rem;padding:.625rem .875rem;font-size:.8125rem;font-variant-numeric:tabular-nums}
+.rnd>div{flex:1 1 6.5rem;display:grid;gap:.0625rem;color:#fff;background:#1d4ed8;border-radius:.625rem;padding:.4375rem .75rem;font-size:.75rem;font-variant-numeric:tabular-nums}
 .rnd>div:last-child:not(:first-child){background:#ff8a3d;color:#1a0f05}
-.rnd strong{font:900 1.5rem/1.05 "Sofia Sans Extra Condensed",sans-serif}
-.rnd b{font-size:.9375rem;margin-top:.25rem}
+.rnd strong{font:900 1.125rem/1.05 "Sofia Sans Extra Condensed",sans-serif}
+.rnd b{font-size:.8125rem;margin-top:.125rem}
 .lt thead th small{display:block;font-weight:500;white-space:nowrap}
 [class*="st-key-order-"] button{background:#ff8a3d;border:0;border-radius:2rem;padding-inline:.625rem .875rem;min-height:2rem;transition:background .12s}
 [class*="st-key-order-"] button:is(:hover,:focus,:active){background:#ffa566}
@@ -138,17 +137,17 @@ STYLE = """<style>
 .hp{display:inline-block;border-radius:.375rem;padding:.0625rem .4375rem;font-size:.75rem;font-weight:800;line-height:1.4}
 .prof{color:#fff;background:var(--c);border-radius:1rem;overflow:hidden;display:grid;grid-template-columns:auto 1fr;align-items:end;
   font-variant-numeric:tabular-nums;container-type:inline-size}
-.prof>img{height:14rem;width:19rem;object-fit:contain;object-position:bottom}
-.prof .in{padding:1.25rem}
-.prof h2{color:#fff;font:900 2.75rem/1 "Sofia Sans Extra Condensed",sans-serif;padding:0;margin:0 0 .25rem}
-.prof .nine{display:grid;grid-template-columns:repeat(9,1fr);gap:.5rem;margin-top:1rem}
-.prof .nine b{display:block;font:900 2rem/1 "Sofia Sans Extra Condensed",sans-serif}
-.prof .nine span{font-size:.8125rem;font-weight:600}
-@media (max-width:900px){.prof{grid-template-columns:1fr}.prof>img{height:9rem;width:100%}.prof .nine{grid-template-columns:repeat(5,1fr)}.prof .in{background:rgb(0 0 0/.25)}}
+.prof>img{height:7rem;width:9.625rem;object-fit:contain;object-position:bottom}
+.prof .in{padding:.75rem 1rem}
+.prof h2{color:#fff;font:900 1.75rem/1 "Sofia Sans Extra Condensed",sans-serif;padding:0;margin:0 0 .25rem}
+.prof .nine{display:grid;grid-template-columns:repeat(9,1fr);gap:.5rem;margin-top:.5rem}
+.prof .nine b{display:block;font:900 1.375rem/1 "Sofia Sans Extra Condensed",sans-serif}
+.prof .nine span{font-size:.75rem;font-weight:600}
+@media (max-width:900px){.prof{grid-template-columns:1fr}.prof>img{height:6rem;width:100%}.prof .nine{grid-template-columns:repeat(5,1fr)}.prof .in{background:rgb(0 0 0/.25)}}
 /* what a trade does: before and after, small */
 .fx{font-variant-numeric:tabular-nums}
-.fx .big{display:flex;align-items:baseline;gap:.5rem;flex-wrap:wrap;font:900 2.75rem/1 "Sofia Sans Extra Condensed",sans-serif}
-.fx .big span{font-size:1.5rem;opacity:.65}
+.fx .big{display:flex;align-items:baseline;gap:.5rem;flex-wrap:wrap;font:900 1.75rem/1 "Sofia Sans Extra Condensed",sans-serif}
+.fx .big span{font-size:1.125rem;opacity:.65}
 .fx .up{color:light-dark(#15703c,#5fd694)}.fx .down{color:light-dark(#b42318,#ff9b8f)}
 .fx p{margin:.25rem 0 .75rem;font-size:.875rem}
 .fx .wks{display:flex;align-items:flex-end;gap:.25rem;height:5.5rem;margin-bottom:.25rem}
@@ -286,17 +285,19 @@ def court_html(chance_left: float, height: int = 150) -> str:
 
 
 def scoreboard_html(left: dict, right: dict, score: str, note: str, chance_left: float, colors=(MINE, THEIRS),
-                    foot: tuple[str, str] | None = None) -> str:
-    """left / right: name, sub (small line), img (photo url or None). `foot` replaces the two chances at the bottom."""
+                    foot: tuple[str, str] | None = None, now: tuple[int, int, int] | None = None) -> str:
+    """left / right: name, sub (small line), img (photo url or None). `foot` replaces the two chances at the bottom.
+    `now` is a live score (won, lost, tied): the ball follows it, in the middle when level, instead of the chance to win."""
     def who(s, side):
         img = f'<img class="face" src="{escape(s["img"])}" alt="">' if s.get("img") else ""
         return f'<div class="who {side}">{img}<div class="name">{escape(s["name"])}<small>{escape(s.get("sub", ""))}</small></div></div>'
     def pct(p):
         return "under 1%" if p < 0.01 else "over 99%" if p > 0.99 else f"{p:.0%}"
+    ball = (now[0] + now[2] / 2) / sum(now) if now else chance_left
     foot = foot or (f"{pct(chance_left)} chance to win", f"{pct(1 - chance_left)} chance to win")
     return (f'<div class="sb" style="--a:{colors[0]};--b:{colors[1]}"><div class="row">{who(left, "")}'
             f'<div class="score">{escape(score)}<small>{escape(note)}</small></div>{who(right, "r")}</div>'
-            f'{court_html(chance_left)}<div class="odds"><span>{escape(foot[0])}</span>'
+            f'{court_html(ball, 84)}<div class="odds"><span>{escape(foot[0])}</span>'
             f'<span>{escape(foot[1])}</span></div></div>')
 
 

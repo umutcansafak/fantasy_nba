@@ -32,6 +32,7 @@ button:focus-visible{outline:2px solid #ff8a3d;outline-offset:-2px}
 .row b{display:block;font-size:.875rem;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row small{font-size:.75rem;opacity:.8;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .out{color:light-dark(#b42318,#ff9b8f);opacity:1;font-weight:700}
+.row .hp{display:inline-block;border-radius:.25rem;padding:0 .25rem;margin-right:.25rem;font-size:.625rem;font-weight:800;line-height:1.4}
 .row .n{text-align:right}.row .n b{font-size:1rem}
 @media (max-width:640px){.wrap{gap:.5rem}.row{grid-template-columns:2rem minmax(0,1fr) auto;gap:.375rem;padding:.25rem 0}.row .n small{display:none}
   .pic,.info{width:2rem;height:2rem}.info{left:0}}
@@ -92,7 +93,8 @@ export default function ({ data, parentElement, setStateValue, onInfo }) {
       for (const p of data[side]) {
         const r = el('button', 'row'); r.type = 'button'; r.ariaPressed = String(offer[side].includes(p.id))
         const t = el('span'); t.style.minWidth = 0; t.append(el('b', '', p.name))
-        const s = el('small', '', p.line); if (p.health) { s.append(' ', el('span', 'out', p.health)) } t.append(s)
+        const s = el('small', '', p.line)
+        if (p.health && p.tone) { const h = el('span', 'hp', p.health); [h.style.background, h.style.color] = p.tone; s.prepend(h) } else if (p.health) { s.append(' ', el('span', 'out', p.health)) } t.append(s)
         const g = el('span', 'n'); g.append(el('b', '', p.games), el('small', '', 'games'))
         r.append(face(p), t, g)
         r.onclick = () => { if (!dragged) put(side, p.id, !offer[side].includes(p.id)) }
@@ -116,7 +118,7 @@ _BOARD = st.components.v2.component("trade_board", html='<div class="wrap"></div
 
 
 def trade_board(give: list[dict], get: list[dict], start: dict, key: str) -> dict:
-    """Players are dicts with id, name, line, health, games, color, photo. Returns {"give": [ids], "get": [ids]}."""
+    """Players are dicts with id, name, line, health, games, color, photo, and optionally tone ([background, text] of a health tag). Returns {"give": [ids], "get": [ids]}."""
     offer = (st.session_state.get(key) or {}).get("offer") or start
     result = _BOARD(key=key, data={"give": give, "get": get, "offer": offer}, on_offer_change=lambda: None)
     return result.get("offer") or offer

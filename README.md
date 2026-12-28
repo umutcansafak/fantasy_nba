@@ -81,6 +81,12 @@ z-scores per category.
   won per week. Gains shrink in categories the team already wins. On the site one player can come in for up to three, and the
   open places go to the best free players (`web/fit_model.js`).
 
+## Player and team windows (Pages, `web/player_card.js`, `web/squad.js`)
+A tap on a player or a fantasy team on any page opens a window over it. A player: every game this season, averages and fantasy weeks
+(`data/player/<id>.json`). A team: its players by day, week, last 7/15/30 days, this season and last season (`data/squads.json`,
+`data/squads/<week>.json`). Matchup shows both teams with the same code. Past lineups come from that day's snapshot, so a change made
+after the daily collection is missing and starters' totals can differ from ESPN's score.
+
 ## Players (`pages/4_Players.py`, `fantasy/nba_players.py`)
 Every NBA player who has played this season (about 500) in the nine categories: per game, one fantasy week's
 totals, or season totals. Ranked over all categories, sortable, with a search that suggests names as you type and filters for NBA team and fantasy team / free agents. The daily
@@ -101,6 +107,10 @@ morning, recent use), minutes (form, back-to-backs, rest, layoffs, absent teamma
 opponent gives up, and team ratings from all scores so far. Effect sizes were measured on the 2025-26 season. Past
 games are forecast only from what was known before them, and the page shows the resulting track record. Needs
 `nba_games.parquet`, `nba_game_logs.parquet` and `nba_players.parquet` from the daily collection.
+
+The Bets box of a game (Pages, `web/bets.js`) has total points, each team with its players, quarters, first half and winner.
+Quarters come from `fantasy/periods.py`. Extra weight for earlier meetings, a team's own home edge and its habits by quarter were
+tested on 2025-26 and 2026-27 and left out: none helped clearly in both seasons. The last meetings are shown instead.
 
 ## Trade lab (Pages `lab.html`, `fantasy/lab_page.py`)
 Build a hypothetical version of my roster: type part of a name or team and pick from the suggestions (accents ignored), press Remove on my own

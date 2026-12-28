@@ -107,6 +107,7 @@ class Simulator:
         self.seed = seed
         self.cat_ids = self.meta["category_ids"]
         self.players = snap["players"].set_index("player_id", drop=False)
+        self.lean = {}  # team -> raw stats per day to add, from what the team did in past weeks (SeasonOutlook.lean)
         self.rates = blended_rates(snap["players"])
         self.values = player_values(self.rates, self.cat_ids)
         self.pro = snap["pro_schedule"]
@@ -197,19 +198,24 @@ class Simulator:
                 rows.append({"player_id": pid, "period": period, "date": self.dates.get(period), "play_prob": probs[pid]})
         return pd.DataFrame(rows, columns=["player_id", "period", "date", "play_prob"])
 
+    def draws(self, pid: int, play_prob: np.ndarray, seed_offset: int = 0) -> np.ndarray:
+        """Simulated raw totals of one player over his starts: (n_sims, stats)."""
+        # per-player stream: swapping one player leaves everyone else's draws unchanged
+        rng = np.random.default_rng([self.seed, seed_offset, int(pid)])
+        games, w = self._pools.get(pid, (None, None))
+        if games is None or len(games) < MIN_LOG_GAMES:
+            games, w = self._synthetic_pool(pid, rng)
+        idx = rng.choice(len(games), size=(self.n_sims, len(play_prob)), p=w)
+        played = rng.random((self.n_sims, len(play_prob))) < play_prob
+        return (games[idx] * played[..., None]).sum(axis=1)
+
     def project_team(self, team_id: int, roster: pd.DataFrame, periods: list[int],
                      seed_offset: int = 0) -> TeamProjection:
         starts = self.plan_starts(roster, periods)
         totals = np.zeros((self.n_sims, len(RAW_STATS)))
         for pid, g in starts.groupby("player_id"):
-            # per-player stream: swapping one player leaves everyone else's draws unchanged
-            rng = np.random.default_rng([self.seed, seed_offset, int(pid)])
-            games, w = self._pools.get(pid, (None, None))
-            if games is None or len(games) < MIN_LOG_GAMES:
-                games, w = self._synthetic_pool(pid, rng)
-            idx = rng.choice(len(games), size=(self.n_sims, len(g)), p=w)
-            played = rng.random((self.n_sims, len(g))) < g["play_prob"].to_numpy()
-            totals += (games[idx] * played[..., None]).sum(axis=1)
+            totals += self.draws(pid, g["play_prob"].to_numpy(), seed_offset)
+        totals = np.maximum(totals + len(periods) * self.lean.get(team_id, 0.0), 0.0)
         samples = add_ratio_categories(pd.DataFrame(totals, columns=RAW_STATS), self.cat_ids)
         summary = (starts.groupby("player_id").agg(starts=("period", "size"), exp_games=("play_prob", "sum"))
                    .join(self.players[["name", "pro_team", "injury_status"]]).reset_index())

@@ -35,7 +35,7 @@ def headline(p_win: float, started: bool = True) -> str:
     if p_win > 0.35:
         return "This week could go either way"
     if p_win > 0.10:
-        return "You're behind, but it's not over"
+        return "The odds are against you, but it's not over"
     return "This week is very hard to win from here"
 
 

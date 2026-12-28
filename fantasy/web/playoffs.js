@@ -1,6 +1,7 @@
-import { $, core, main, load, page, state, player, teamName, teamOptions, health, esc, select, table, list, signed } from './site.js'
+import { $, core, main, load, page, state, player, teamOptions, tag, inMenu, esc, select, table, tabbed, onTabs, list, signed } from './site.js'
 
 const D = await load('playoffs').catch(() => null), keep = { games: {}, nba: {} }, f = { team: null, hurt: [0, 0, 0] }
+let pane = 'games'
 const STATS = ['PTS', 'REB', 'AST', 'STL', 'BLK', '3PM', 'TO'], BOOST = { PTS: .38, AST: .38, TO: .36, '3PM': .17 }
 const sum = a => a.reduce((s, v) => s + v, 0), clip = (v, a, b) => Math.min(Math.max(v, a), b)
 
@@ -65,14 +66,14 @@ function games() {
   $('#rounds').innerHTML = `<div class="rnd">${D.rounds.map(([name, dates, weeks]) => `<div><strong>${esc(name)}</strong><span>${dates}</span><span>${weeks.length < 3 ? weeks.map(w => 'Week ' + w).join(' and ') : `Week ${weeks[0]} to Week ${weeks.at(-1)}`}</span>${
     all || free ? '' : `<b>${sum(squad.map(p => sum(weeks.map(w => D.games[p.nba][D.weeks.findIndex(x => x[0] === w) + 1]))))} games</b>`}</div>`).join('')}</div>`
   table($('#games'), { keep: keep.games, words: WORDS, cols: cols(), label: 'Games in each playoff week', limit: 100, rows: squad.map(p => ({ id: p.id, nba: p.nba, name: p.name, me: (all || free) && p.owner === state.me,
-    sub: `${health(p.health)}${p.nba}${all ? ', ' + esc(p.owner ? teamName(p.owner) : 'free agent') : ''}`, c: cells(D.games[p.nba]) })) })
+    sub: tag(p), c: cells(D.games[p.nba]) })) })
   $('#count').textContent = `${squad.length} players. With the same number of games, the better player this season comes first. Blue: more games than most NBA teams have that week. Orange: fewer. A hurt player’s games are counted too.`
 }
 
 function hurt() {
   const T = D.minutes[f.nba], u = usual(T), roster = T.ids.map((id, i) => [id, u[i]]).filter(r => r[1] >= 8).sort((a, b) => b[1] - a[1]).map(r => player(r[0]))
   $('#hurt').innerHTML = select('NBA team', Object.keys(D.minutes).sort((a, b) => core.nba[a][0].localeCompare(core.nba[b][0])).map(t => [t, core.nba[t][0]]), f.nba, 'nba') +
-    f.hurt.map((h, i) => select(`Hurt player ${i + 1}`, [[0, 'Nobody'], ...roster.filter(p => p.id === h || !f.hurt.includes(p.id)).map(p => [p.id, p.name + (p.health === 'Healthy' ? '' : ` (${p.health.toLowerCase()})`)])], h, 'h' + i)).join('')
+    f.hurt.map((h, i) => select(`Hurt player ${i + 1}`, [[0, 'Nobody'], ...roster.filter(p => p.id === h || !f.hurt.includes(p.id)).map(p => [p.id, inMenu(p)])], h, 'h' + i)).join('')
   $('#nba').onchange = e => { f.nba = e.target.value; f.hurt = [0, 0, 0]; hurt() }
   f.hurt.forEach((_, i) => { $('#h' + i).onchange = e => { f.hurt[i] = +e.target.value; hurt() } })
   const out = f.hurt.filter(Boolean), rows = without(T, out), k = out.length ? 'gain' : 'now'
@@ -83,7 +84,7 @@ function hurt() {
   const cell = (r, i) => { const v = r.now[i], d = r.gain[i], line = i ? .05 * Math.max(mean[i - 1], 1) : 1.5
     return out.length ? [d, v.toFixed(1), signed(d), d >= line && STATS[i - 1] !== 'TO' ? 'hi' : d <= -line ? 'lo' : ''] : [v, v.toFixed(1)] }
   table($('#mates'), { keep: {}, menu: false, first: out.length ? 'Teammate' : 'Player', label: 'Teammates', cols: [['MIN', 'Minutes'], ...STATS.map(s => [s, s]), ['total', 'Playoff games']],
-    rows: rows.map(r => { const p = player(r.id); return { id: r.id, nba: p.nba, name: p.name, me: p.owner === state.me, sub: `${health(p.health)}${esc(teamName(p.owner))}`, c: { MIN: cell(r, 0), ...Object.fromEntries(STATS.map((s, i) => [s, cell(r, i + 1)])), total: [gp[r.id], gp[r.id]] } } }) })
+    rows: rows.map(r => { const p = player(r.id); return { id: r.id, nba: p.nba, name: p.name, me: p.owner === state.me, sub: tag(p), c: { MIN: cell(r, 0), ...Object.fromEntries(STATS.map((s, i) => [s, cell(r, i + 1)])), total: [gp[r.id], gp[r.id]] } } }) })
   $('#mates-note').textContent = (out.length ? 'The big number is what to expect per game without them, the small one the change. ' : '') + 'An estimate for when everyone else is fit, from who played the minutes in this season’s games. Coaches can always decide differently.'
 }
 
@@ -93,9 +94,14 @@ await page(async () => {
   const first = D.players.map(player).filter(p => p.owner === state.me).sort((a, b) => (D.rank[a.id] ?? 1e6) - (D.rank[b.id] ?? 1e6))[0]
   f.nba = D.minutes[first?.nba] ? first.nba : Object.keys(D.minutes)[0]; f.hurt = [0, 0, 0]
   const mine = teamOptions()
+  const panes = {
+    games: ['Players', `<div class="ctl small">${select('Team', [mine[0], ['all', 'All players'], ['fa', 'Free agents'], ...mine.slice(1)], f.team, 'team')}</div><div id="rounds"></div><div id="games"></div><p class="note" id="count"></p>`],
+    nba: ['NBA teams', '<div id="teams"></div>'],
+    hurt: ['If a player gets hurt', '<div class="ctl small" id="hurt"></div><p id="say"></p><div id="mates"></div><p class="note" id="mates-note"></p>'],
+  }
   main.innerHTML = `<h1>Playoffs</h1><p>How many games each player has in <b>${esc(core.league)}</b>’s playoffs, ${D.from} to ${D.to}.</p>
-    <div class="ctl">${select('Team', [mine[0], ['all', 'All players'], ['fa', 'Free agents'], ...mine.slice(1)], f.team, 'team')}</div><div id="rounds"></div><div id="games"></div><p class="note" id="count"></p>
-    <h2>NBA teams</h2><div id="teams"></div><h2>If a player gets hurt</h2><div class="ctl" id="hurt"></div><p id="say"></p><div id="mates"></div><p class="note" id="mates-note"></p>`
+    ${tabbed(panes, pane, 'Parts of this page')}`
+  onTabs(v => { pane = v })
   $('#team').onchange = e => { f.team = e.target.value; games() }
   games()
   table($('#teams'), { keep: keep.nba, words: WORDS, first: 'NBA team', cols: cols(), label: 'NBA teams’ games in each playoff week', rows: Object.keys(D.games).map(t => ({ logo: t, name: core.nba[t][0], sub: t, c: cells(D.games[t]) })) })
